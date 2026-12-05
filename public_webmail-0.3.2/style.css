@@ -1,0 +1,23 @@
+:root { font: 18px/1.45 sans-serif; }
+body { --bg: #000; --fg: #c4c4c4; --surface: #141414; --border: #626262;
+  color-scheme: dark; margin: 0; color: var(--fg); background: var(--bg); }
+body:has(#day:checked) { --bg: #d0d0d0; --fg: #202020; --surface: #eee;
+  --border: #777; color-scheme: light; }
+* { box-sizing: border-box; }
+main { max-width: 52rem; margin: 2vh auto; padding: 1.2rem; overflow-wrap: anywhere; }
+#login-view { max-width: 600px; }
+h1 { font-size: 1.55rem; font-weight: 500; }
+h2 { font-size: 1.05rem; font-weight: 500; }
+.small { font-size: .85rem; }
+a { color: inherit; }
+input, textarea, button { color: var(--fg); background: var(--surface); font: inherit;
+  border: 1px solid var(--border); border-radius: 3px; padding: .55rem; }
+input:not([type=checkbox]), textarea { display: block; width: 100%; margin: .3rem 0 1rem; }
+textarea { resize: vertical; }
+button { cursor: pointer; min-height: 44px; }
+#login-view button { width: 100%; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem;
+  margin: 1rem 0; border-bottom: 1px solid var(--border); padding-bottom: .6rem; }
+li { margin-bottom: .85rem; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }

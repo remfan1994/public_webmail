@@ -1,0 +1,157 @@
+public_webmail 0.3.2 - OpenBSD installation
+
+1. Unpack on the VPS and install
+
+Replace example.org with your own domain in the commands and server rules.
+Use the public address where visitors will open your installation.
+
+From the directory containing the download, as root:
+
+  tar xzf public_webmail-0.3.2.tar.gz
+  cd public_webmail-0.3.2
+  sh install-openbsd.sh https://example.org/webmail
+
+For a dedicated hostname, substitute this install command:
+
+  sh install-openbsd.sh https://webmail.example.org
+
+Choose one address per installation. Requires python3 (3.10 or later).
+The installer records your chosen address in /etc/public_webmail.ini.
+There are no IMAP or SMTP ports to configure as administrator. On an
+upgrade the installer backs up the old INI beside the new one.
+
+Program: /usr/local/share/public_webmail/
+Service: /etc/rc.d/public_webmail, runs as _webmail
+Guide:   /usr/local/share/doc/public_webmail/INSTALL-OpenBSD.txt
+
+The program serves its own pages. No files go in /var/www/htdocs.
+
+2. Start the backend and check it locally
+
+  rcctl enable public_webmail
+  rcctl start public_webmail
+
+If upgrading an already running instance, use rcctl restart public_webmail.
+
+  rcctl check public_webmail
+  ftp -o - http://127.0.0.1:8025/webmail/ | head
+
+For the dedicated hostname use http://127.0.0.1:8025/ in that last command.
+Look for <!doctype html>. A local check verifies the running backend.
+
+3. Connect your public address to the backend
+
+For httpd serving example.org directly on port 443:
+
+  rcctl stop public_webmail
+  rcctl set public_webmail flags "/etc/public_webmail.ini --fastcgi --port 8026"
+  rcctl start public_webmail
+  rcctl check public_webmail
+
+In the TLS server "example.org" block in /etc/httpd.conf, put these
+locations before any other location that could match /webmail:
+
+    location "/webmail" {
+        fastcgi socket tcp 127.0.0.1 8026
+    }
+    location "/webmail/*" {
+        no log
+        fastcgi socket tcp 127.0.0.1 8026
+    }
+
+Use the TLS server block for the hostname in site_url. If a separate www
+server redirects to the canonical hostname and preserves the request path,
+that redirect already handles /webmail.
+
+For a dedicated webmail hostname, put a single location "/*" with the same
+FastCGI socket in its own TLS server block and test its root URL.
+
+  httpd -n && rcctl reload httpd
+  ftp -o - https://example.org/webmail/ | head
+
+These commands switch the backend from HTTP on 8025 to FastCGI on 8026.
+After switching, test through the public HTTPS address. The plain HTTP
+backend check in step 2 applies only before switching. For this setup
+continue at step 4. No change to relayd is needed.
+
+For installations where relayd already owns port 443, keep the default
+HTTP backend on 8025 and use the following alternative route.
+
+The reverse proxy is the front door. It accepts the browser's HTTPS
+connection and hands the webmail request to the program on 127.0.0.1:8025.
+It leaves the request path and Origin header intact. Omit query strings
+from access logs because a reply link can contain mail metadata.
+
+If relayd already serves HTTPS on 443, integrate the following lines into
+the existing /etc/relayd.conf. Save a backup first. These fragments belong
+in three different places; the file also contains your other sites.
+
+At top level:
+
+  table <webmail_backend> { 127.0.0.1 }
+
+Inside the existing HTTPS relay, after the current default forward:
+
+  forward to <webmail_backend> port 8025
+
+Inside its HTTP protocol, choose the rule(s) for the installed address.
+Put them before any quick catch-all. Preserve existing host routes.
+
+  For https://example.org/webmail (existing domain and certificate):
+
+    pass quick request url "example.org/webmail" forward to <webmail_backend>
+    pass quick request url "example.org/webmail/*" forward to <webmail_backend>
+
+  For https://webmail.example.org (dedicated hostname):
+
+    pass quick request header "Host" value "webmail.example.org" forward to <webmail_backend>
+
+For the dedicated hostname, point its DNS at the VPS and configure a TLS
+keypair covering webmail.example.org on the existing listener. For the
+path option the browser shares an origin with the existing site; choose
+that option only when you trust everything served on that origin.
+
+Check before applying:
+
+  relayd -n
+
+After a successful check, run rcctl reload relayd. Test the existing
+homepage as well as the webmail address. If another service owns 443,
+configure the route in that frontend; creating a second 443 listener on
+the same IP conflicts with the first.
+
+4. Use webmail
+
+Visit the chosen public address. Enter the public incoming IMAP hostname
+and port, outgoing SMTP hostname and port, and the TLS mode for each. Defaults
+are IMAP implicit TLS 993 and SMTP STARTTLS 587. For SMTP port 465 select
+implicit TLS. The gateway checks the two services and verifies their TLS
+certificate names. After both pass, review the displayed servers before
+entering credentials. With the port default, 143 selects mandatory IMAP STARTTLS. If your mail
+login differs from the sender email address, enter both. Both services must accept
+the same credentials. The server approval lasts five minutes before login.
+Use Change servers to start again. No administrator edits are involved.
+
+5. Uninstall on OpenBSD
+
+Remove the webmail location rules you added to your HTTPS server. For httpd,
+validate and apply the edit with httpd -n && rcctl reload httpd. If using
+relayd, remove only the webmail-specific rules, validate with relayd -n,
+then reload relayd. Other sites may share the same listener.
+
+As root, run the script from the extracted source directory:
+
+  sh uninstall-openbsd.sh
+
+Or run the installed copy:
+
+  sh /usr/local/share/doc/public_webmail/uninstall-openbsd.sh
+
+The source copy also works with earlier 0.2.x installs. It stops and
+disables the service and removes its installed program, service script
+and documentation. The settings in /etc/public_webmail.ini, its backups,
+and the _webmail account are retained. The installer can reuse a
+pre-existing account, so ownership of that account cannot be assumed.
+
+When applying response headers in a frontend, preserve the application's
+Referrer-Policy: same-origin. A no-referrer override can break form POSTs.

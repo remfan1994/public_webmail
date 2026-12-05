@@ -1,0 +1,8 @@
+#!/bin/ksh
+daemon="@PYTHON@ -E -s -B /usr/local/share/public_webmail/webmail.py"
+daemon_flags="/etc/public_webmail.ini --port 8025"
+daemon_user="_webmail"
+. /etc/rc.d/rc.subr
+rc_bg=YES
+rc_reload=NO
+rc_cmd "$1"
